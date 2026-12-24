@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SaalaiGuru Language Learning</title>
+<meta name="claude:search" content="A phone-friendly app for learning Hindi through Tamil. It has a language picker, daily lessons with audio at normal and slow speed, multiple-choice quizzes and a progress screen, in a saffron, green and blue style.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;700&family=Mukta+Malar:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fbfcff;--card:#fff;--ink:#14264a;--mute:#56637d;--line:#dbe2f0;--saf:#f28c28;--grn:#17804a;--blue:#1f4e9c;--ok:#dcf3e5;--no:#fde3df;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1628;--card:#17223a;--ink:#eef2fb;--mute:#a9b5cf;--line:#2c3a5a;--blue:#8fb4f5;--grn:#5fcf92;--ok:#173f2c;--no:#4a2522}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1628;--card:#17223a;--ink:#eef2fb;--mute:#a9b5cf;--line:#2c3a5a;--blue:#8fb4f5;--grn:#5fcf92;--ok:#173f2c;--no:#4a2522}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Mukta Malar',sans-serif}
+main{max-width:480px;margin:auto;padding:16px 16px 96px}
+h1,h2{font-family:'Baloo Thambi 2',sans-serif;line-height:1.3;margin:8px 0}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--saf)}
+.hero{border-top:8px solid var(--saf);border-bottom:8px solid var(--grn);border-radius:20px;background:var(--card);padding:16px;text-align:center}
+.wide{display:block;width:100%;text-align:left;margin:10px 0}
+.main{background:var(--saf);border-color:var(--saf);color:#1c1200;font-weight:700;text-align:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.hi{font-size:1.4rem;font-weight:700;color:var(--blue)}
+.mute,small{color:var(--mute)}
+.ok{background:var(--ok)}.no{background:var(--no)}
+progress{width:100%;accent-color:var(--grn)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;border:0;padding:4px;font-size:.8rem}
+nav button[aria-current]{color:var(--grn);font-weight:700}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+// Each row: Hindi, Tamil pronunciation, Tamil meaning
+const L=[
+["வாழ்த்துகள்",[["नमस्ते","நமஸ்தே","வணக்கம்"],["धन्यवाद","தன்யவாத்","நன்றி"],["शुभ रात्रि","ஷுப் ராத்ரி","இனிய இரவு"],["फिर मिलेंगे","ஃபிர் மிலேங்கே","மீண்டும் சந்திப்போம்"]]],
+["சொற்கள்",[["पानी","பானீ","தண்ணீர்"],["खाना","கானா","உணவு"],["घर","கர்","வீடு"],["किताब","கிதாப்","புத்தகம்"]]],
+["எண்கள்",[["एक","ஏக்","ஒன்று"],["दो","தோ","இரண்டு"],["तीन","தீன்","மூன்று"],["चार","சார்","நான்கு"],["पाँच","பாஞ்ச்","ஐந்து"]]],
+["உரையாடல்",[["आप कैसे हैं?","ஆப் கைஸே ஹைன்?","நீங்கள் எப்படி இருக்கிறீர்கள்?"],["मैं ठीक हूँ","மைன் டீக் ஹூன்","நான் நலமாக இருக்கிறேன்"],["आपका नाम क्या है?","ஆப்கா நாம் க்யா ஹை?","உங்கள் பெயர் என்ன?"],["यह कितने का है?","யஹ் கித்னே கா ஹை?","இது என்ன விலை?"]]]
+];
+const LANGS="हिन्दी:இந்தி,తెలుగు:தெலுங்கு,ಕನ್ನಡ:கன்னடம்,മലയാളം:மலையாளம்,বাংলা:வங்காளம்,मराठी:மராத்தி,ગુજરાતી:குஜராத்தி,ਪੰਜਾਬੀ:பஞ்சாபி,ଓଡ଼ିଆ:ஒடியா,অসমীয়া:அசாமியம்,اردو:உருது,संस्कृतम्:சமஸ்கிருதம்,नेपाली:நேபாளி,कोंकणी:கொங்கணி,मैथिली:மைதிலி,डोगरी:டோக்ரி,बड़ो:போடோ,كٲشُر:காஷ்மீரி,سنڌي:சிந்தி,ꯃꯩꯇꯩ ꯂꯣꯟ:மணிப்புரி,ᱥᱟᱱᱛᱟᱲᱤ:சந்தாளி".split(",");
+let S={done:[],best:{}};
+try{S=Object.assign(S,JSON.parse(localStorage.getItem("sg")))}catch(e){}
+const save=()=>{try{localStorage.setItem("sg",JSON.stringify(S))}catch(e){}};
+const app=document.getElementById("app");
+let Q,note="";
+function say(t,rate){
+ const s=window.speechSynthesis;
+ const msg=document.getElementById("msg");
+ if(!s){msg.textContent="இந்த உலாவியில் ஒலி வசதி இல்லை.";return}
+ s.cancel();
+ const u=new SpeechSynthesisUtterance(t);u.lang="hi-IN";u.rate=rate;
+ const v=s.getVoices().find(v=>v.lang.startsWith("hi"));
+ if(v)u.voice=v;else msg.textContent="ஒலி கேட்கவில்லையெனில், ஃபோனில் Hindi குரலை நிறுவவும்.";
+ s.speak(u);
+}
+const btn=(t,f,c="wide")=>`<button class="${c}" onclick="${f}">${t}</button>`;
+const screens={
+ home:()=>`<div class="hero"><h1>SaalaiGuru</h1><p>Learn Language. Connect The World.<br>தமிழ் வழியாக இந்தி கற்போம்</p></div>
+  ${btn("இன்றைய பாடத்தைத் தொடங்கு","today()","wide main")}${btn("🌐 மொழியைத் தேர்ந்தெடு","go('langs')")}
+  <div class="card">முடித்த பாடங்கள்: ${S.done.length} / ${L.length}<progress max="${L.length}" value="${S.done.length}"></progress></div>`,
+ langs:()=>`<h2>எந்த மொழி கற்க வேண்டும்?</h2><p class="mute">தாய்மொழி: தமிழ்</p><div class="grid">${LANGS.map((x,i)=>{const[a,b]=x.split(":");return `<button ${i?"disabled style='opacity:.55'":"onclick=\"go('lessons')\""}>${a}<br>${b}<br><small>${i?"விரைவில்":"தொடங்கலாம்"}</small></button>`}).join("")}</div>`,
+ lessons:()=>`<h2>பாடங்கள்</h2>${L.map((l,i)=>btn(`${l[0]} (${l[1].length}) ${S.done.includes(i)?"✅":""}`,`go('lesson',${i})`)).join("")}`,
+ lesson:i=>`<h2>${L[i][0]}</h2><p class="mute" id="msg">🔊 இயல்பான வேகம், 🐢 மெதுவாக</p>${L[i][1].map(([h,p,m],j)=>`<div class="card"><div class="hi" lang="hi">${h}</div>(${p})<br><span class="mute">${m}</span><br>${btn("🔊","say(L["+i+"][1]["+j+"][0],.95)","")} ${btn("🐢","say(L["+i+"][1]["+j+"][0],.5)","")}</div>`).join("")}${btn("பாடம் முடிந்தது, வினாடி வினா","finish("+i+")","wide main")}`,
+ quiz:()=>{
+  if(!Q)return `<h2>வினாடி வினா</h2>${L.map((l,i)=>btn(l[0],`start(${i})`)).join("")}`;
+  if(Q.n>=Q.list.length)return `<div class="hero"><h2>மதிப்பெண்: ${Q.score} / ${Q.list.length}</h2><p>${Q.score==Q.list.length?"அருமை! 🎉":"மீண்டும் பயிற்சி செய்யுங்கள்."}</p></div>${btn("மீண்டும் முயற்சி",`start(${Q.i})`,"wide main")}${btn("பாடங்களுக்குச் செல்","go('lessons')")}`;
+  const q=Q.list[Q.n];
+  return `<p class="mute">கேள்வி ${Q.n+1} / ${Q.list.length}</p><div class="card"><div class="hi">${q[0]}</div>(${q[1]})</div><p>இதன் பொருள் என்ன?</p>${Q.opts.map(o=>btn(o,"pick(this)","wide opt")).join("")}<div id="fb" role="status"></div>`;
+ },
+ progress:()=>`<h2>முன்னேற்றம்</h2><div class="card">${S.done.length} / ${L.length} பாடங்கள் முடிந்தன<progress max="${L.length}" value="${S.done.length}"></progress></div>${L.map((l,i)=>`<div class="card">${l[0]} ${S.done.includes(i)?"✅":""}<br><span class="mute">சிறந்த மதிப்பெண்: ${S.best[i]??"இன்னும் இல்லை"}${S.best[i]!=null?" / "+l[1].length:""}</span></div>`).join("")}`
+};
+const TABS=[["home","🏠","முகப்பு"],["langs","🌐","மொழி"],["lessons","📖","பாடம்"],["quiz","❓","வினா"],["progress","📊","நிலை"]];
+function go(s,a){
+ app.innerHTML=screens[s](a);
+ document.getElementById("nav").innerHTML=TABS.map(([k,e,t])=>`<button ${k==s||(s=="lesson"&&k=="lessons")?"aria-current='page'":""} onclick="Q=null;go('${k}')">${e}<br>${t}</button>`).join("");
+ scrollTo(0,0);
+}
+const mix=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+function options(){
+ if(Q.n>=Q.list.length)return;
+ const c=Q.list[Q.n][2];
+ Q.opts=mix([c,...mix(L[Q.i][1].map(w=>w[2]).filter(m=>m!=c)).slice(0,3)]);
+}
+function start(i){Q={i,n:0,score:0,list:mix(L[i][1])};options();go("quiz")}
+function pick(el){
+ const c=Q.list[Q.n][2],right=el.textContent==c;
+ if(right)Q.score++;
+ document.querySelectorAll(".opt").forEach(b=>{b.disabled=true;if(b.textContent==c)b.classList.add("ok")});
+ if(!right)el.classList.add("no");
+ document.getElementById("fb").innerHTML=`<p>${right?"✅ சரி!":"❌ தவறு. சரியான பதில்: "+c}</p>${btn("அடுத்தது","next()","wide main")}`;
+}
+function next(){
+ Q.n++;
+ if(Q.n>=Q.list.length){S.best[Q.i]=Math.max(S.best[Q.i]??0,Q.score);save()}
+ options();go("quiz");
+}
+function finish(i){if(!S.done.includes(i))S.done.push(i);save();start(i)}
+function today(){const i=L.findIndex((_,i)=>!S.done.includes(i));go("lesson",i<0?0:i)}
+go("home");
+</script>
+</body>
+</html>
