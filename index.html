@@ -33,6 +33,7 @@ nav button[aria-current]{color:var(--grn);font-weight:700}
 <body>
 <main id="app"></main>
 <nav id="nav"></nav>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script>
 // Each row: Hindi, Tamil pronunciation, Tamil meaning
 const L=[
@@ -100,6 +101,70 @@ function next(){
 }
 function finish(i){if(!S.done.includes(i))S.done.push(i);save();start(i)}
 function today(){const i=L.findIndex((_,i)=>!S.done.includes(i));go("lesson",i<0?0:i)}
+// Camera: photo -> text -> Tamil pronunciation and meaning
+// name, OCR code, translate/speech code, Unicode block (0 = no transliteration)
+const SL=[["இந்தி","hin","hi",0x900],["தெலுங்கு","tel","te",0xC00],["கன்னடம்","kan","kn",0xC80],["மலையாளம்","mal","ml",0xD00],["வங்காளம்","ben","bn",0x980],["மராத்தி","mar","mr",0x900],["குஜராத்தி","guj","gu",0xA80],["பஞ்சாபி","pan","pa",0xA00],["ஒடியா","ori","or",0xB00],["அசாமியம்","asm","as",0x980],["உருது","urd","ur",0],["சமஸ்கிருதம்","san","sa",0x900],["நேபாளி","nep","ne",0x900]];
+function toTamil(text,base,code){
+ const map={22:21,23:21,24:21,27:26,29:28,32:31,33:31,34:31,37:36,38:36,39:36,43:42,44:42,45:42};
+ const drop=["hi","mr","pa","gu","ne","bn","as"].includes(code);
+ return text.normalize("NFD").split(/(\s+)/).map(word=>{
+  const c=[...word].map(ch=>{const o=ch.codePointAt(0)-base;return o>=0&&o<128?o:ch});
+  let out="",last=null;
+  c.forEach((o,i)=>{
+   if(typeof o!="number"){out+=o;return}
+   if(o==0x3C||o==0x71)return;
+   if(o==1||o==2||o==0x70){const n=c[i+1];out+=n>=0x2A&&n<=0x2E?"ம்":n>=0x15&&n<=0x19?"ங்":"ன்"}
+   else if(o==0x0B)out+="ரி";else if(o==0x43)out+="்ரு";
+   else if(o==0x64||o==0x65)out+=".";
+   else if(o==0x28&&i>0&&!(c[i+1]==0x4D&&c[i+2]>=0x24&&c[i+2]<=0x27))out+="ன";
+   else out+=String.fromCodePoint(0xB80+(map[o]||o));
+   last=o;
+  });
+  if(drop&&c.length>1&&last>=0x15&&last<=0x39&&c[c.length-1]===last)out+="்";
+  return out;
+ }).join("");
+}
+let lang=0;
+screens.scan=()=>`<h2>📷 படம் எடுத்துப் படி</h2>
+<p>படத்தில் உள்ள மொழி: <select onchange="lang=+this.value">${SL.map((l,i)=>`<option value="${i}" ${i==lang?"selected":""}>${l[0]}</option>`).join("")}</select></p>
+<label class="card" style="display:block">📷 படம் எடு<br><input type="file" accept="image/*" capture="environment" onchange="scan(this.files[0])"></label>
+<label class="card" style="display:block">🖼️ கேலரியிலிருந்து<br><input type="file" accept="image/*" onchange="scan(this.files[0])"></label>
+<p id="st" role="status" class="mute"></p><div id="out"></div>`;
+TABS.splice(3,0,["scan","📷","படம்"]);
+async function meaning(t,code){
+ const r=await fetch("https://api.mymemory.translated.net/get?q="+encodeURIComponent(t)+"&langpair="+code+"|ta");
+ const d=await r.json();
+ if(d.responseStatus!=200)throw new Error("limit");
+ return d.responseData.translatedText;
+}
+function add(parent,tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.appendChild(e);return e}
+async function scan(file){
+ if(!file)return;
+ const [,ocr,code,base]=SL[lang],st=document.getElementById("st"),out=document.getElementById("out");
+ out.textContent="";st.textContent="எழுத்துகளைப் படிக்கிறது... (முதல் முறை சற்று நேரமாகும்)";
+ let text;
+ try{
+  const w=await Tesseract.createWorker(ocr);
+  text=(await w.recognize(file)).data.text;
+  await w.terminate();
+ }catch(e){st.textContent="படிக்க முடியவில்லை. இணையத்தைச் சரிபார்த்து மீண்டும் முயலவும்.";return}
+ const lines=text.split("\n").map(s=>s.trim()).filter(s=>/\p{L}/u.test(s)).slice(0,8);
+ st.textContent=lines.length?"":"எழுத்துகள் தெரியவில்லை. தெளிவான படம் எடுக்கவும்.";
+ for(const line of lines){
+  const card=add(out,"div","","card");
+  add(card,"div",line,"hi");
+  if(base)add(card,"div","உச்சரிப்பு: "+toTamil(line,base,code));
+  const m=add(card,"div","பொருள்: ...","mute");
+  const b=add(card,"button","🔊");
+  b.onclick=()=>{const s=window.speechSynthesis;if(!s)return;s.cancel();const u=new SpeechSynthesisUtterance(line);u.lang=code+"-IN";u.rate=.8;s.speak(u)};
+  try{m.textContent="பொருள்: "+await meaning(line.slice(0,150),code)}
+  catch(e){m.textContent="பொருள் கிடைக்கவில்லை (இணையம் அல்லது தினசரி வரம்பு)."}
+ }
+}
+// Help tab
+const HELP=[["📖 பாடம் படிக்க","பாடம் டேபில் ஒரு பாடத்தைத் தேர்ந்தெடுங்கள். 🔊 அழுத்தினால் இயல்பான ஒலி, 🐢 அழுத்தினால் மெதுவான ஒலி."],["❓ வினாடி வினா","வினா டேபில் பாடத்தைத் தேர்ந்தெடுத்து, சரியான பொருளைத் தொடுங்கள். பதில் உடனே தெரியும்."],["📷 படம் எடுத்துப் படிக்க","1. படம் டேபைத் திறக்கவும். 2. படத்தில் உள்ள மொழியைத் தேர்ந்தெடுக்கவும். 3. படம் எடுக்கவும் அல்லது கேலரியிலிருந்து தேர்ந்தெடுக்கவும். 4. சற்று காத்திருக்கவும். இணையம் தேவை."],["📊 முன்னேற்றம்","நிலை டேபில் முடித்த பாடங்களும் சிறந்த மதிப்பெண்களும் தெரியும். இவை இந்த ஃபோனில் மட்டும் சேமிக்கப்படும்."],["💡 நல்ல படத்திற்கு","நல்ல வெளிச்சத்தில், நேராக, அச்சு எழுத்துகளை அருகிலிருந்து எடுக்கவும்."],["⚠️ கவனிக்க","ஆதார், வங்கி போன்ற தனிப்பட்ட ஆவணங்களைப் படம் எடுக்க வேண்டாம். படித்த எழுத்துகள் மொழிபெயர்ப்புச் சேவைக்கு அனுப்பப்படும். மொழிபெயர்ப்பு சில நேரம் தவறாகலாம்."]];
+screens.help=()=>`<h2>ℹ️ பயன்படுத்தும் முறை</h2>${HELP.map(([t,d])=>`<div class="card"><b>${t}</b><br>${d}</div>`).join("")}`;
+TABS.push(["help","ℹ️","உதவி"]);
 go("home");
 </script>
 </body>
